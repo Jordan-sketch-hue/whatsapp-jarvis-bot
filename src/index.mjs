@@ -244,7 +244,8 @@ async function start() {
       console.log(`[conn] closed (code ${code}) — ${loggedOut ? "logged out" : "reconnecting"}`);
       await patchSettings({ linked: false, last_note: loggedOut ? "Logged out — re-link needed" : "Reconnecting…" });
       if (loggedOut) {
-        void sendAlert("WhatsApp device was LOGGED OUT. Bot needs a fresh QR scan to re-link.\nhttps://whatsapp-jarvis-bot-production.up.railway.app/qr?token=" + (process.env.QR_TOKEN || ""), "logged-out");
+        void sendAlert("WhatsApp device was LOGGED OUT. Bot needs a fresh QR scan to re-link.
+" + (process.env.RAILWAY_PUBLIC_DOMAIN ? "https://" + process.env.RAILWAY_PUBLIC_DOMAIN : (process.env.WHATSAPP_BOT_URL || "https://whatsapp-jarvis-bot-production-6be63c00.up.railway.app")) + "/qr?token=" + (process.env.QR_TOKEN || ""), "logged-out");
         await clearAuthState();
         setTimeout(() => void start(), 2000);
       } else {
