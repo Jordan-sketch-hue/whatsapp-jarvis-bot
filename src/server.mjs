@@ -1,9 +1,9 @@
-/**
+﻿/**
  * Minimal HTTP surface for the reader (Railway gives it a public URL + $PORT):
- *   GET /healthz          → liveness JSON (linked?, last event time)
- *   GET /qr?token=SECRET  → live pairing page (polls /qr.json, always shows the
+ *   GET /healthz          â†’ liveness JSON (linked?, last event time)
+ *   GET /qr?token=SECRET  â†’ live pairing page (polls /qr.json, always shows the
  *                           current QR so a rotated/expired code is never scanned)
- *   GET /qr.json?token=…  → { linked, hasQR, dataUrl } for the page to poll
+ *   GET /qr.json?token=â€¦  â†’ { linked, hasQR, dataUrl } for the page to poll
  *
  * Gated by QR_TOKEN so a public Railway URL can't be used by a stranger to pair.
  */
@@ -32,7 +32,7 @@ export function startServer(state) {
       return;
     }
 
-    // Live QR data the page polls — always reflects the CURRENT rotating code.
+    // Live QR data the page polls â€” always reflects the CURRENT rotating code.
     if (u.pathname === "/qr.json") {
       if (!authed(u)) {
         res.writeHead(403, { "content-type": "application/json" });
@@ -51,7 +51,7 @@ export function startServer(state) {
     if (u.pathname === "/qr") {
       if (!authed(u)) {
         res.writeHead(403, { "content-type": "text/plain" });
-        res.end("Forbidden — wrong or missing ?token");
+        res.end("Forbidden â€” wrong or missing ?token");
         return;
       }
       res.writeHead(200, { "content-type": "text/html" });
@@ -59,7 +59,7 @@ export function startServer(state) {
       return;
     }
 
-    // Guarded send — the autopilot's "Angel for WhatsApp" path. Fails closed:
+    // Guarded send â€” the autopilot's "Angel for WhatsApp" path. Fails closed:
     // refuses unless WA_SEND_SECRET is set AND matches, and the device is linked.
     if (u.pathname === "/send" && req.method === "POST") {
       const secret = process.env.WA_SEND_SECRET?.trim();
@@ -85,11 +85,11 @@ export function startServer(state) {
       }
       if (!String(jid).includes("@")) {
         let d = String(jid).replace(/[^0-9]/g, "");
-        if (d.length === 10) d = "1" + d; // bare NANP (Jamaica 876/658, US/CA) → +1, not +<first2digits>
+        if (d.length === 10) d = "1" + d; // bare NANP (Jamaica 876/658, US/CA) â†’ +1, not +<first2digits>
         jid = `${d}@s.whatsapp.net`;
       }
       try {
-        await state.sock.sendMessage(jid, { text: String(text) });
+        await state.sock.sendMessage(jid, { text: String(text), linkPreview: false });
         res.writeHead(200, { "content-type": "application/json" });
         res.end(JSON.stringify({ ok: true }));
       } catch (e) {
@@ -109,7 +109,7 @@ export function startServer(state) {
 
 function livePage(qs) {
   return `<!doctype html><html><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
-  <title>Link WhatsApp · Jarvis</title>
+  <title>Link WhatsApp Â· Jarvis</title>
   <style>
     body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0b0b0c;color:#eaeaea;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0}
     .card{max-width:440px;text-align:center;padding:28px;background:#151517;border:1px solid #262629;border-radius:16px}
@@ -119,9 +119,9 @@ function livePage(qs) {
     @keyframes p{50%{opacity:.3}}
   </style></head><body><div class="card">
     <h1>Link WhatsApp Business</h1>
-    <p><span class="dot"></span><span id="status">Loading current code…</span></p>
+    <p><span class="dot"></span><span id="status">Loading current codeâ€¦</span></p>
     <img id="img" alt="WhatsApp QR" />
-    <p class="muted">On your phone: <b>WhatsApp Business → Settings → Linked devices → Link a device</b>, then scan. This code is always live — just point and scan.</p>
+    <p class="muted">On your phone: <b>WhatsApp Business â†’ Settings â†’ Linked devices â†’ Link a device</b>, then scan. This code is always live â€” just point and scan.</p>
   </div>
   <script>
     const qs = ${JSON.stringify(qs)};
@@ -132,16 +132,17 @@ function livePage(qs) {
         const r = await fetch('/qr.json'+qs, {cache:'no-store'});
         const d = await r.json();
         if(d.linked){
-          status.innerHTML = '<span class="ok">✅ Linked! You can close this tab.</span>';
+          status.innerHTML = '<span class="ok">âœ… Linked! You can close this tab.</span>';
           img.style.display='none';
           return; // stop polling
         }
         if(d.dataUrl){ img.src = d.dataUrl; status.textContent = 'Scan this code now (it stays current)'; }
-        else { status.textContent = 'Waiting for the bot to generate a code…'; }
-      }catch(e){ status.textContent = 'Reconnecting…'; }
+        else { status.textContent = 'Waiting for the bot to generate a codeâ€¦'; }
+      }catch(e){ status.textContent = 'Reconnectingâ€¦'; }
       setTimeout(tick, 2500);
     }
     tick();
   </script>
   </body></html>`;
 }
+
