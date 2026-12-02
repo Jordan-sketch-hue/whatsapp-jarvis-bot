@@ -1,4 +1,4 @@
-﻿# WhatsApp Jarvis Bot — AGENTS.md
+# WhatsApp Jarvis Bot — AGENTS.md
 > Global SOP for any agent or developer working with this service.
 
 ---
@@ -9,8 +9,8 @@
 |-----|-------|
 | Railway project | `whatsapp-jarvis-bot` (`8e1fe244-7a37-4259-b15d-c02d8b045c78`) |
 | Railway service | `whatsapp-jarvis-bot` (`12859da9-3a16-4901-9e37-82bd834a2ccc`) |
-| Production URL | `https://whatsapp-jarvis-bot-production-f6ee.up.railway.app` |
-| QR link | `https://whatsapp-jarvis-bot-production-f6ee.up.railway.app/qr?token=jst-qr-2026` |
+| Production URL | `https://whatsapp-jarvis-bot-production-6be63c00.up.railway.app` |
+| QR link | `https://whatsapp-jarvis-bot-production-6be63c00.up.railway.app/qr?token=jst-qr-2026` |
 | Healthcheck | `GET /healthz` — must return `{ ok: true, linked: true }` before any send |
 | Platform | Ubuntu (Railway) — Node 20 + Baileys (WhatsApp Web) |
 
@@ -147,3 +147,25 @@ Before any `POST /send`:
 | Device shows "last active X ago" | `lastEventAt` stale | Verify `faed627`+ deployed; keepalive running |
 | No autoreply to Owen | Number not in allowlist or cooldown active | Check `clients.json` + wait 3 min |
 | Emoji in message | BOM corruption from PowerShell Set-Content | Use `[System.IO.File]::WriteAllText` with `[System.Text.Encoding]::UTF8` |
+| Messages sent but not delivered / bot appears linked but can't decrypt | Bad MAC / MessageCounterError — Signal session in `jarvis_wa_auth` is stale (happens after redeploy or crash loop) | See **Bad MAC Recovery SOP** below |
+
+---
+
+## Bad MAC Recovery SOP (Signal Session Corruption)
+
+**Root cause:** Baileys stores Signal Protocol encryption keys in `jarvis_wa_auth` (Supabase). After a cold restart, Railway redeploy, or crash loop, the keys on disk can go out-of-sync with WhatsApp servers. The bot shows `linked: true` on `/healthz` but can't decrypt incoming messages — you'll see massive `Error: Bad MAC` / `MessageCounterError: Key used already or never filled` in Railway logs.
+
+**Auto-recovery (built-in since Dec 2026):**
+`index.mjs` tracks these errors. After 5 hits in 60s, it auto-calls `clearAuthState()`, sends a WA alert with the QR link, and restarts. Watch Railway logs for `[bad-mac] Signal session corrupt`.
+
+**Manual reset if auto-recovery doesn't fire:**
+1. Check Railway logs: `railway logs --service 12859da9-... --environment production`
+2. If you see `Error: Bad MAC` or `MessageCounterError` flooding:
+   - Option A — Wait: auto-recovery triggers after 5 hits / 60s, then bot restarts and shows QR
+   - Option B — Manual: `DELETE FROM jarvis_wa_auth` in Supabase `ibtadbwtrxglujkzqofs`, then Railway restart
+3. Scan QR at: `https://whatsapp-jarvis-bot-production-6be63c00.up.railway.app/qr?token=jst-qr-2026`
+4. Verify: `GET /healthz` returns `linked: true`
+
+**After QR scan:** bot resumes normally. The auth state is fresh and Signal keys are in sync.
+
+**DO NOT** repeatedly restart Railway without clearing auth state — restarting with corrupt state just loops the error.

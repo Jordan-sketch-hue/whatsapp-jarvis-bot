@@ -1,4 +1,4 @@
-﻿/**
+/**
  * WhatsApp → Jarvis reader.
  *
  * Links Jordan's WhatsApp Business number as a "linked device" (one QR scan),
@@ -35,6 +35,28 @@ import { maybeForwardInbound } from "./inbound-forward.mjs";
 
 const DEBOUNCE_MS = Number(process.env.DEBOUNCE_MS) || 8000;
 const logger = pino({ level: process.env.LOG_LEVEL || "warn" });
+// Bad MAC / MessageCounterError recovery: Signal session is corrupt when these
+// flood — clear auth state and force a fresh QR scan instead of looping forever.
+const badMacTracker = { count: 0, windowStart: Date.now() };
+const BAD_MAC_THRESHOLD = 5; // hits within window triggers reset
+const BAD_MAC_WINDOW_MS = 60_000;
+
+function trackBadMac(errorStr) {
+  const now = Date.now();
+  if (now - badMacTracker.windowStart > BAD_MAC_WINDOW_MS) {
+    badMacTracker.count = 0;
+    badMacTracker.windowStart = now;
+  }
+  if (/bad mac|messagecountererror|key used already|never filled/i.test(errorStr)) {
+    badMacTracker.count += 1;
+    if (badMacTracker.count >= BAD_MAC_THRESHOLD) {
+      badMacTracker.count = 0;
+      badMacTracker.windowStart = now;
+      return true;
+    }
+  }
+  return false;
+}
 
 // Shared state the HTTP server reads (QR + link status).
 const shared = { linked: false, qr: null, lastEventAt: null, startedAt: new Date().toISOString() };
@@ -264,11 +286,21 @@ await start();
 const NOISE_ERRORS = ["timed out", "connection closed", "connection reset", "econnreset", "socket hang up", "network error"];
 const isNoise = (e) => NOISE_ERRORS.some(s => String(e).toLowerCase().includes(s));
 
-process.on("unhandledRejection", (e) => {
+process.on("unhandledRejection", async (e) => {
   logger.error({ e: String(e) }, "unhandledRejection");
-  if (!isNoise(e)) void sendAlert(`Unhandled rejection: ${String(e).slice(0, 200)}`, "unhandled-rejection");
+  const eStr = String(e);
+  if (trackBadMac(eStr)) {
+    console.error("[bad-mac] Signal session corrupt — clearing auth state for fresh QR");
+    const qrUrl = (process.env.RAILWAY_PUBLIC_DOMAIN ? "https://" + process.env.RAILWAY_PUBLIC_DOMAIN : (process.env.WHATSAPP_BOT_URL || "https://whatsapp-jarvis-bot-production-6be63c00.up.railway.app")) + "/qr?token=" + (process.env.QR_TOKEN || "");
+    void sendAlert("WhatsApp Signal session corrupt (Bad MAC). Clearing — scan QR to re-link.\n" + qrUrl, "bad-mac-reset");
+    await clearAuthState();
+    setTimeout(() => void start(), 2000);
+    return;
+  }
+  if (!isNoise(e)) void sendAlert(`Unhandled rejection: ${eStr.slice(0, 200)}`, "unhandled-rejection");
 });
 process.on("uncaughtException", (e) => {
   logger.error({ e: String(e) }, "uncaughtException");
   if (!isNoise(e)) void sendAlert(`Uncaught exception: ${String(e).slice(0, 200)}`, "uncaught-exception");
 });
+
