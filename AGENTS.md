@@ -1,4 +1,4 @@
-# WhatsApp Jarvis Bot — AGENTS.md
+﻿# WhatsApp Jarvis Bot — AGENTS.md
 > Global SOP for any agent or developer working with this service.
 
 ---
@@ -169,3 +169,34 @@ Before any `POST /send`:
 **After QR scan:** bot resumes normally. The auth state is fresh and Signal keys are in sync.
 
 **DO NOT** repeatedly restart Railway without clearing auth state — restarting with corrupt state just loops the error.
+
+---
+
+## Phantom Reconnect Fix (Dec 2, 2026 — commit b031842)
+
+**Root cause:** When WA sends a code `401` (device logged out), the bot calls `clearAuthState()` and `start()`. Meanwhile the dying socket fires a secondary `515` error 10s later — also calling `start()`. The second `start()` races in with the `starting` flag already `false` and creates a stale socket that claims `linked: true` with corrupted credentials. First send works (one cached Signal key), second send silently dropped.
+
+**Fix:** Generation counter in `index.mjs`. Each `start()` increments `generation`. Every socket handler closes over its own generation value and bails with `if (myGen !== generation) return` if a newer socket has taken over. Stale sockets can no longer phantom-reconnect.
+
+**Symptom:** "Sends one message then fails" — messages return `{ok:true}` but only the first lands.
+
+**If this recurs:**
+1. Clear `jarvis_wa_auth` in Supabase
+2. Railway restart (not redeploy)
+3. Scan QR
+
+---
+
+## Anthropic Workspace ID (Dec 2, 2026)
+
+The Railway `ANTHROPIC_API_KEY` is a workspace-scoped `sk-ant-usr-*` key. These require an `anthropic-workspace-id` header on every API call, or all requests return HTTP 400.
+
+**Fix:** `ANTHROPIC_WORKSPACE_ID=wrkspc_01De59kYZemkSWXfWqsYX46y` added to Railway env. Both `autoreply.mjs` and `extract.mjs` now spread this header conditionally.
+
+**If Claude auto-replies stop working:** Check Railway logs for `[claude] HTTP 400` or `[autoreply] Anthropic 400`. Verify `ANTHROPIC_WORKSPACE_ID` is set in Railway env vars.
+
+---
+
+## WA Alert Message Format
+
+Alert messages sent via `alert.mjs` → `alertWhatsApp()` use plain-text prefix `[JARVIS ALERT]` — no emoji. Emoji like `⚠️` renders as broken question-mark boxes on some WA clients. Never add emoji to system alert messages.
