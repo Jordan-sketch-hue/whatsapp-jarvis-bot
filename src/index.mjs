@@ -1,4 +1,4 @@
-/**
+﻿/**
  * WhatsApp → Jarvis reader.
  *
  * Links Jordan's WhatsApp Business number as a "linked device" (one QR scan),

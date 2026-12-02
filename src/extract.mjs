@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Turn a short WhatsApp exchange into one structured "update card" for Jordan.
  *
  * Engine: Claude (Anthropic Messages API) when ANTHROPIC_API_KEY is set —

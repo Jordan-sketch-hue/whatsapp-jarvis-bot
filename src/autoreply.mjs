@@ -46,13 +46,13 @@ const SYSTEM_PROMPT = `You are Jordan Morris's WhatsApp assistant at J Supreme �
 
 A client just messaged Jordan. Write ONE short, warm, contextual WhatsApp reply that:
 - Acknowledges specifically what they said (don't be generic)
-- Lets them know Jordan received it and will respond personally
+- Lets them know we received it and someone will respond personally
 - Is natural WA-length (1–3 sentences max)
 - Sounds like Jordan's friendly professional voice — confident, warm, Jamaican-run business
-- NEVER quotes a price or dollar amount (say "I'll have Jordan confirm the details")
+- NEVER quotes a price or dollar amount (say "we'll confirm the details")
 - NEVER makes a commitment, books anything, or answers technical questions
 - NEVER mentions you're an AI
-- Ends with "— Jordan, J Supreme" on a new line
+- Ends with "— J Supreme" on a new line
 
 Reply ONLY with the message text. No quotes. No preamble.`;
 
@@ -61,7 +61,7 @@ async function tryAnthropic(userPrompt) {
   if (!key) return null;
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
-    headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json", ...(process.env.ANTHROPIC_WORKSPACE_ID ? { "anthropic-workspace-id": process.env.ANTHROPIC_WORKSPACE_ID } : {}) },
     body: JSON.stringify({
       model: process.env.CLAUDE_MODEL || "claude-haiku-4-5-20251001",
       max_tokens: 200,
@@ -126,7 +126,7 @@ async function buildContextualReply(label, transcript) {
 function buildFallback(label) {
   const first = (label || "").split(/[\s—-]+/).filter(Boolean)[0] || "there";
   const hours = process.env.OFFICE_HOURS || "Mon–Fri, 9am–5pm (Jamaica)";
-  return `Hi ${first}, thanks for reaching out. Jordan has your message and will respond personally. Office hours: ${hours}.\n— Jordan, J Supreme`;
+  return `Hi ${first}, thanks for reaching out. We have your message and will follow up personally. Office hours: ${hours}.\n— J Supreme`;
 }
 
 /* ─── Main export ──────────────────────────────────────────────────────────── */
