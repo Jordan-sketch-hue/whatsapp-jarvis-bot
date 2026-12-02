@@ -1,4 +1,4 @@
-/**
+﻿/**
  * System alert broadcaster — WhatsApp + Telegram + Email.
  * Called when the bot detects something is haywire (disconnects, auth errors, crashes).
  *
@@ -26,7 +26,7 @@ async function alertWhatsApp(message) {
   if (!phone || !_sock) return;
   try {
     const jid = `${phone.replace(/\D/g, "")}@s.whatsapp.net`;
-    await _sock.sendMessage(jid, { text: `⚠️ JARVIS ALERT\n${message}` });
+    await _sock.sendMessage(jid, { text: `[JARVIS ALERT]\n${message}` });
     console.log("[alert:wa] sent");
   } catch (e) {
     console.error("[alert:wa] failed:", e?.message);
