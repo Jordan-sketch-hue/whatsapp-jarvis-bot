@@ -9,8 +9,8 @@
 |-----|-------|
 | Railway project | `whatsapp-jarvis-bot` (`8e1fe244-7a37-4259-b15d-c02d8b045c78`) |
 | Railway service | `whatsapp-jarvis-bot` (`12859da9-3a16-4901-9e37-82bd834a2ccc`) |
-| Production URL | `https://whatsapp-jarvis-bot-production-f6ee.up.railway.app` |
-| QR link | `https://whatsapp-jarvis-bot-production-f6ee.up.railway.app/qr?token=jst-qr-2026` |
+| Production URL | `https://whatsapp-jarvis-bot-production-6be63c00.up.railway.app` |
+| QR link | `https://whatsapp-jarvis-bot-production-6be63c00.up.railway.app/qr?token=jst-qr-2026` |
 | Healthcheck | `GET /healthz` — must return `{ ok: true, linked: true }` before any send |
 | Platform | Ubuntu (Railway) — Node 20 + Baileys (WhatsApp Web) |
 
@@ -142,7 +142,7 @@ Before any `POST /send`:
 
 | Symptom | Cause | Fix |
 |---------|-------|-----|
-| `/healthz` returns 404 | Wrong codebase deployed (AI sales bot) | Force-push local master, redeploy |
+| `/healthz` returns 404 or Railway "Not Found" | Wrong domain URL or wrong codebase deployed | Use `whatsapp-jarvis-bot-production-6be63c00.up.railway.app`; if still 404, force-push local master, redeploy |
 | `linked: false, hasQR: true` | Session expired | Scan QR at `/qr?token=jst-qr-2026` |
 | Device shows "last active X ago" | `lastEventAt` stale | Verify `faed627`+ deployed; keepalive running |
 | No autoreply to Owen | Number not in allowlist or cooldown active | Check `clients.json` + wait 3 min |
