@@ -59,9 +59,11 @@ Reply ONLY with the message text. No quotes. No preamble.`;
 async function tryAnthropic(userPrompt) {
   const key = process.env.ANTHROPIC_API_KEY?.trim();
   if (!key) return null;
+  const headers = { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" };
+  if (process.env.ANTHROPIC_WORKSPACE_ID) headers["anthropic-workspace-id"] = process.env.ANTHROPIC_WORKSPACE_ID;
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
-    headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    headers,
     body: JSON.stringify({
       model: process.env.CLAUDE_MODEL || "claude-haiku-4-5-20251001",
       max_tokens: 200,
@@ -69,7 +71,7 @@ async function tryAnthropic(userPrompt) {
       messages: [{ role: "user", content: userPrompt }],
     }),
   });
-  if (!r.ok) { console.error("[autoreply] Anthropic", r.status); return null; }
+  if (!r.ok) { console.error(`[claude] HTTP ${r.status}`, await r.text()); return null; }
   const d = await r.json();
   return d.content?.[0]?.text?.trim() || null;
 }
@@ -112,7 +114,7 @@ async function buildContextualReply(label, transcript) {
   const recent = transcript.slice(-6).map(m => `${m.fromMe ? "Jordan" : label}: ${m.text || "[media]"}`).join("\n");
   const userPrompt = `Client name: ${label}\n\nRecent conversation:\n${recent}\n\nWrite the reply now.`;
 
-  for (const fn of [tryGroq, tryOpenRouter, tryAnthropic]) {
+  for (const fn of [tryAnthropic, tryGroq, tryOpenRouter]) {
     try {
       const result = await fn(userPrompt);
       if (result) return result;
