@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Contextual, clients-ONLY auto-reply powered by Claude.
  *
  * Fires only when ALL hold:
@@ -8,7 +8,7 @@
  *   - Jordan hasn't sent in that chat within RECENT_REPLY_MS
  *   - no ack already sent to that chat within ACK_COOLDOWN_MS
  *
- * Sends ONE contextual Claude reply — acknowledges what they actually said,
+ * Sends ONE contextual Claude reply � acknowledges what they actually said,
  * stays brief and WA-natural, never quotes prices or makes commitments.
  */
 import { readFileSync } from "node:fs";
@@ -29,8 +29,8 @@ const RECENT_REPLY_MS  = 2 * 60 * 60 * 1000;   // skip if Jordan replied within 
 const STARTUP_GRACE_MS = 15 * 60 * 1000;        // no replies for 15 min after boot
 
 const bootAt       = Date.now();
-const lastAck      = new Map();       // chatId → ts of last auto-reply
-const lastOutbound = new Map();       // chatId → ts of Jordan's last own message
+const lastAck      = new Map();       // chatId ? ts of last auto-reply
+const lastOutbound = new Map();       // chatId ? ts of Jordan's last own message
 
 export function isClient(phone) {
   return !!(phone && allowlist[phone]);
@@ -40,19 +40,19 @@ export function noteOutbound(chatId) {
   lastOutbound.set(chatId, Date.now());
 }
 
-/* ─── Claude contextual reply ─────────────────────────────────────────────── */
+/* --- Claude contextual reply ----------------------------------------------- */
 
-const SYSTEM_PROMPT = `You are Jordan Morris's WhatsApp assistant at J Supreme — a Jamaican technology and marketing company.
+const SYSTEM_PROMPT = `You are Jordan Morris's WhatsApp assistant at J Supreme � a Jamaican technology and marketing company.
 
 A client just messaged Jordan. Write ONE short, warm, contextual WhatsApp reply that:
 - Acknowledges specifically what they said (don't be generic)
 - Lets them know we received it and someone will respond personally
-- Is natural WA-length (1–3 sentences max)
-- Sounds like Jordan's friendly professional voice — confident, warm, Jamaican-run business
+- Is natural WA-length (1�3 sentences max)
+- Sounds like Jordan's friendly professional voice � confident, warm, Jamaican-run business
 - NEVER quotes a price or dollar amount (say "we'll confirm the details")
 - NEVER makes a commitment, books anything, or answers technical questions
 - NEVER mentions you're an AI
-- Ends with "— J Supreme" on a new line
+- Ends with "� J Supreme" on a new line
 
 Reply ONLY with the message text. No quotes. No preamble.`;
 
@@ -63,7 +63,7 @@ async function tryAnthropic(userPrompt) {
     method: "POST",
     headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json", ...(process.env.ANTHROPIC_WORKSPACE_ID ? { "anthropic-workspace-id": process.env.ANTHROPIC_WORKSPACE_ID } : {}) },
     body: JSON.stringify({
-      model: process.env.CLAUDE_MODEL || "claude-haiku-4-5-20251001",
+      model: process.env.CLAUDE_MODEL || "claude-haiku-5-5",
       max_tokens: 200,
       system: SYSTEM_PROMPT,
       messages: [{ role: "user", content: userPrompt }],
@@ -124,12 +124,12 @@ async function buildContextualReply(label, transcript) {
 }
 
 function buildFallback(label) {
-  const first = (label || "").split(/[\s—-]+/).filter(Boolean)[0] || "there";
-  const hours = process.env.OFFICE_HOURS || "Mon–Fri, 9am–5pm (Jamaica)";
-  return `Hi ${first}, thanks for reaching out. We have your message and will follow up personally. Office hours: ${hours}.\n— J Supreme`;
+  const first = (label || "").split(/[\s�-]+/).filter(Boolean)[0] || "there";
+  const hours = process.env.OFFICE_HOURS || "Mon�Fri, 9am�5pm (Jamaica)";
+  return `Hi ${first}, thanks for reaching out. We have your message and will follow up personally. Office hours: ${hours}.\n� J Supreme`;
 }
 
-/* ─── Main export ──────────────────────────────────────────────────────────── */
+/* --- Main export ------------------------------------------------------------ */
 
 /**
  * @param {{sock, chatId, phone, isGroup, settings, transcript}} opts

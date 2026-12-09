@@ -1,16 +1,16 @@
-﻿/**
+/**
  * Turn a short WhatsApp exchange into one structured "update card" for Jordan.
  *
- * Engine: Claude (Anthropic Messages API) when ANTHROPIC_API_KEY is set —
+ * Engine: Claude (Anthropic Messages API) when ANTHROPIC_API_KEY is set �
  * defaults to Haiku because this runs on every client message and needs to be
  * cheap. Falls back to a deterministic keyword heuristic so the reader still
  * works with no key and never blocks the message pipeline.
  *
  * Capture mode (from jarvis_wa_settings.capture_mode) decides what's worth a card:
- *   all_business           → any client business chat (default — what Jordan chose)
- *   action_money_shipping  → only replies owed, payments, shipments, deadlines
- *   urgent_only            → only clearly time-sensitive items
- * Returning null means "not worth a card" — the message is skipped.
+ *   all_business           ? any client business chat (default � what Jordan chose)
+ *   action_money_shipping  ? only replies owed, payments, shipments, deadlines
+ *   urgent_only            ? only clearly time-sensitive items
+ * Returning null means "not worth a card" � the message is skipped.
  */
 
 const CATEGORIES = [
@@ -33,9 +33,9 @@ const RE = {
   order: /\b(order|buy|purchase|quantity|in stock|sold out|available|reserve|qty)\b/i,
   scheduling: /\b(meeting|call|schedule|appointment|monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|tonight|what time|book)\b/i,
   inquiry: /\b(how much|price|pricing|cost|quote|do you|can you|interested|available\?|info|details)\b/i,
-  support: /\b(problem|issue|not working|broken|help|complaint|refund|wrong|late|where('|’)?s my)\b/i,
+  support: /\b(problem|issue|not working|broken|help|complaint|refund|wrong|late|where('|�)?s my)\b/i,
 };
-const SPAM = /\b(you('|’)?ve won|congratulations|claim your|crypto|forex|verify your account|click here|free gift)\b/i;
+const SPAM = /\b(you('|�)?ve won|congratulations|claim your|crypto|forex|verify your account|click here|free gift)\b/i;
 
 function lastInbound(transcript) {
   for (let i = transcript.length - 1; i >= 0; i--) if (!transcript[i].fromMe) return transcript[i].text || "";
@@ -76,7 +76,7 @@ function transcriptText(transcript, who) {
 async function claude(transcript, ctx) {
   const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
   if (!apiKey) return null;
-  const model = process.env.CLAUDE_MODEL?.trim() || "claude-haiku-4-5-20251001";
+  const model = process.env.CLAUDE_MODEL?.trim() || "claude-haiku-5-5";
   const who = ctx.name || ctx.phone || "Client";
 
   const system = `You are the WhatsApp triage brain for Jordan Morris, founder of the J Supreme group (a Jamaica-based studio + several small businesses: web/app/marketing services, a courier "BP Couriers", "Ship 2 Door" package forwarding, "Morris Pizza", car detailing, etc.). You read one WhatsApp Business conversation and produce ONE compact "update card" so Jordan knows the state of that client without opening the chat.
@@ -94,7 +94,7 @@ Return STRICT JSON only, no prose:
 Rules: be terse and concrete. "summary" describes the situation; "action_needed" is an imperative ("Confirm the $25k payment cleared", "Send tracking for the barrel", ""). needs_reply = true only if the client is waiting on Jordan. If the latest message is a possible scam (fake transfer, "call this number to verify", advance-fee), set category "spam", priority "high", and put the warning in action_needed.`;
 
   const user = `Contact: ${who}${ctx.phone ? ` (${ctx.phone})` : ""}
-Recent messages (oldest → newest):
+Recent messages (oldest ? newest):
 ${transcriptText(transcript, who)}`;
 
   try {
