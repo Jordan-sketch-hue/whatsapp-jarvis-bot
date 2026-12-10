@@ -89,6 +89,10 @@ export function startServer(state) {
         jid = `${d}@s.whatsapp.net`;
       }
       try {
+        // Resolve canonical JID via onWhatsApp to fix "bad-request" on first send
+        const phone = jid.split("@")[0];
+        const lookup = await state.sock.onWhatsApp(phone).catch(() => []);
+        if (lookup?.[0]?.exists) jid = lookup[0].jid;
         await state.sock.sendMessage(jid, { text: String(text), linkPreview: false });
         res.writeHead(200, { "content-type": "application/json" });
         res.end(JSON.stringify({ ok: true }));
