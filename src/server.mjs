@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Minimal HTTP surface for the reader (Railway gives it a public URL + $PORT):
  *   GET /healthz          â†’ liveness JSON (linked?, last event time)
  *   GET /qr?token=SECRET  â†’ live pairing page (polls /qr.json, always shows the
@@ -89,16 +89,25 @@ export function startServer(state) {
         jid = `${d}@s.whatsapp.net`;
       }
       try {
-        // Resolve canonical JID via onWhatsApp to fix "bad-request" on first send
         const phone = jid.split("@")[0];
+        // Resolve canonical JID via onWhatsApp to fix "bad-request" on first send
         const lookup = await state.sock.onWhatsApp(phone).catch(() => []);
         if (lookup?.[0]?.exists) jid = lookup[0].jid;
+        // Self-send: use sock.user.id (device JID) for the Messages-to-Myself thread
+        const selfId = state.sock.user?.id;
+        if (selfId) {
+          const selfPhone = selfId.split(":")[0].split("@")[0];
+          if (phone === selfPhone || phone === selfPhone.replace(/^1/, "")) {
+            jid = selfId;
+          }
+        }
         await state.sock.sendMessage(jid, { text: String(text), linkPreview: false });
         res.writeHead(200, { "content-type": "application/json" });
         res.end(JSON.stringify({ ok: true }));
       } catch (e) {
+        const selfId = state.sock.user?.id;
         res.writeHead(502, { "content-type": "application/json" });
-        res.end(JSON.stringify({ error: String(e?.message || e) }));
+        res.end(JSON.stringify({ error: String(e?.message || e), jid, selfId }));
       }
       return;
     }
