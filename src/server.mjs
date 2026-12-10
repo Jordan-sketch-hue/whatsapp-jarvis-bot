@@ -89,19 +89,7 @@ export function startServer(state) {
         jid = `${d}@s.whatsapp.net`;
       }
       try {
-        const phone = jid.split("@")[0];
-        // Resolve canonical JID via onWhatsApp to fix "bad-request" on first send
-        const lookup = await state.sock.onWhatsApp(phone).catch(() => []);
-        if (lookup?.[0]?.exists) jid = lookup[0].jid;
-        // Self-send: use sock.user.id (device JID) for the Messages-to-Myself thread
-        const selfId = state.sock.user?.id;
-        if (selfId) {
-          const selfPhone = selfId.split(":")[0].split("@")[0];
-          if (phone === selfPhone || phone === selfPhone.replace(/^1/, "")) {
-            jid = selfId;
-          }
-        }
-        await state.sock.sendMessage(jid, { text: String(text), linkPreview: false });
+        await state.sock.sendMessage(jid, { text: String(text) });
         res.writeHead(200, { "content-type": "application/json" });
         res.end(JSON.stringify({ ok: true }));
       } catch (e) {
