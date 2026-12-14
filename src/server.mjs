@@ -77,46 +77,33 @@ export function startServer(state) {
       for await (const chunk of req) raw += chunk;
       let payload = {};
       try { payload = JSON.parse(raw || "{}"); } catch { /* keep {} */ }
-      const target = payload.jid || payload.to;
-      const text = payload.text;
+      let { jid, to, text } = payload;
+      const target = jid || to;
       if (!target || !text) {
         res.writeHead(400, { "content-type": "application/json" });
         res.end(JSON.stringify({ error: "jid (or to) and text required" }));
         return;
       }
-      const phone = String(target).replace(/[^0-9]/g, "");
-      const phoneNumberId = process.env.WA_PHONE_NUMBER_ID;
-      const accessToken   = process.env.WA_ACCESS_TOKEN;
-      if (!phoneNumberId || !accessToken) {
+      // Normalise JID — same logic as ticket.mjs / alert.mjs
+      let sendJid = String(target);
+      if (!sendJid.includes("@")) {
+        const d = sendJid.replace(/[^0-9]/g, "");
+        sendJid = `${d}@s.whatsapp.net`;
+      }
+      if (!state.sock) {
         res.writeHead(503, { "content-type": "application/json" });
-        res.end(JSON.stringify({ error: "WA_PHONE_NUMBER_ID or WA_ACCESS_TOKEN not set" }));
+        res.end(JSON.stringify({ error: "bot not linked — no socket" }));
         return;
       }
       try {
-        const apiRes = await fetch(
-          `https://graph.facebook.com/v20.0/${phoneNumberId}/messages`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
-            body: JSON.stringify({
-              messaging_product: "whatsapp",
-              to: phone,
-              type: "text",
-              text: { body: String(text) },
-            }),
-          }
-        );
-        const json = await apiRes.json();
-        if (!apiRes.ok) {
-          res.writeHead(502, { "content-type": "application/json" });
-          res.end(JSON.stringify({ ok: false, error: json?.error?.message || "cloud api error", detail: json }));
-          return;
-        }
+        // Uses same sock.sendMessage path as ticket acks — works for contacts
+        // that have an established Signal session (i.e. they messaged the bot before).
+        await state.sock.sendMessage(sendJid, { text: String(text) });
         res.writeHead(200, { "content-type": "application/json" });
-        res.end(JSON.stringify({ ok: true, messageId: json?.messages?.[0]?.id }));
+        res.end(JSON.stringify({ ok: true, jid: sendJid }));
       } catch (e) {
         res.writeHead(502, { "content-type": "application/json" });
-        res.end(JSON.stringify({ ok: false, error: String(e?.message || e) }));
+        res.end(JSON.stringify({ ok: false, error: String(e?.message || e), jid: sendJid }));
       }
       return;
     }
