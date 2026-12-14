@@ -234,6 +234,7 @@ async function start() {
     browser: Browsers.appropriate("J Supreme Jarvis"),
     markOnlineOnConnect: false, // keep the phone receiving its own notifications
     syncFullHistory: false,
+    connectTimeoutMs: 60_000,
   });
   starting = false;
   shared.sock = sock;
@@ -255,6 +256,7 @@ async function start() {
     if (connection === "open") {
       shared.linked = true;
       shared.qr = null;
+      fetchPropsTimeoutCount = 0;
       await patchSettings({ linked: true, device_label: "J Supreme Jarvis", last_note: "Linked & listening" });
       console.log("[conn] linked & listening ✅");
     }
@@ -283,12 +285,37 @@ console.log("[boot] WhatsApp → Jarvis reader starting…");
 await start();
 
 // Surface fatal errors instead of dying silently (Railway restarts on exit).
-const NOISE_ERRORS = ["timed out", "connection closed", "connection reset", "econnreset", "socket hang up", "network error"];
+const NOISE_ERRORS = ["connection closed", "connection reset", "econnreset", "socket hang up", "network error"];
 const isNoise = (e) => NOISE_ERRORS.some(s => String(e).toLowerCase().includes(s));
+
+// Track fetchProps timeouts: when this times out the session is half-initialized
+// and assertSessions fails (bad-request) on every outbound send. Force reconnect.
+let fetchPropsTimeoutCount = 0;
+const FETCH_PROPS_MAX_RETRIES = 3;
 
 process.on("unhandledRejection", async (e) => {
   logger.error({ e: String(e) }, "unhandledRejection");
   const eStr = String(e);
+
+  if (/timed out/i.test(eStr) && !/bad-request/i.test(eStr)) {
+    fetchPropsTimeoutCount += 1;
+    console.error(`[fetchProps] init timeout #${fetchPropsTimeoutCount} — forcing reconnect`);
+    if (fetchPropsTimeoutCount >= FETCH_PROPS_MAX_RETRIES) {
+      fetchPropsTimeoutCount = 0;
+      console.error("[fetchProps] 3 consecutive timeouts — clearing auth for fresh QR");
+      const qrUrl = (process.env.RAILWAY_PUBLIC_DOMAIN ? "https://" + process.env.RAILWAY_PUBLIC_DOMAIN : (process.env.WHATSAPP_BOT_URL || "https://whatsapp-jarvis-bot-production-6be63c00.up.railway.app")) + "/qr?token=" + (process.env.QR_TOKEN || "");
+      void sendAlert("WhatsApp init timed out 3x — clearing session. Scan QR.\n" + qrUrl, "fetchprops-wipe");
+      await clearAuthState();
+    }
+    try { shared.sock?.end(new Error("fetchProps timeout — reconnecting")); } catch {}
+    return;
+  }
+
+  if (/bad-request/i.test(eStr)) {
+    console.error("[send-error]", eStr.slice(0, 300));
+    return;
+  }
+
   if (trackBadMac(eStr)) {
     console.error("[bad-mac] Signal session corrupt — clearing auth state for fresh QR");
     const qrUrl = (process.env.RAILWAY_PUBLIC_DOMAIN ? "https://" + process.env.RAILWAY_PUBLIC_DOMAIN : (process.env.WHATSAPP_BOT_URL || "https://whatsapp-jarvis-bot-production-6be63c00.up.railway.app")) + "/qr?token=" + (process.env.QR_TOKEN || "");
