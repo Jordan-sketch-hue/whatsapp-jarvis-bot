@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Minimal HTTP surface for the reader (Railway gives it a public URL + $PORT):
  *   GET /healthz          â†’ liveness JSON (linked?, last event time)
  *   GET /qr?token=SECRET  â†’ live pairing page (polls /qr.json, always shows the
@@ -77,25 +77,46 @@ export function startServer(state) {
       for await (const chunk of req) raw += chunk;
       let payload = {};
       try { payload = JSON.parse(raw || "{}"); } catch { /* keep {} */ }
-      let { jid, text } = payload;
-      if (!jid || !text) {
+      const target = payload.jid || payload.to;
+      const text = payload.text;
+      if (!target || !text) {
         res.writeHead(400, { "content-type": "application/json" });
-        res.end(JSON.stringify({ error: "jid and text required" }));
+        res.end(JSON.stringify({ error: "jid (or to) and text required" }));
         return;
       }
-      if (!String(jid).includes("@")) {
-        let d = String(jid).replace(/[^0-9]/g, "");
-        if (d.length === 10) d = "1" + d; // bare NANP (Jamaica 876/658, US/CA) â†’ +1, not +<first2digits>
-        jid = `${d}@s.whatsapp.net`;
+      const phone = String(target).replace(/[^0-9]/g, "");
+      const phoneNumberId = process.env.WA_PHONE_NUMBER_ID;
+      const accessToken   = process.env.WA_ACCESS_TOKEN;
+      if (!phoneNumberId || !accessToken) {
+        res.writeHead(503, { "content-type": "application/json" });
+        res.end(JSON.stringify({ error: "WA_PHONE_NUMBER_ID or WA_ACCESS_TOKEN not set" }));
+        return;
       }
       try {
-        await state.sock.sendMessage(jid, { text: String(text) });
+        const apiRes = await fetch(
+          `https://graph.facebook.com/v20.0/${phoneNumberId}/messages`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+            body: JSON.stringify({
+              messaging_product: "whatsapp",
+              to: phone,
+              type: "text",
+              text: { body: String(text) },
+            }),
+          }
+        );
+        const json = await apiRes.json();
+        if (!apiRes.ok) {
+          res.writeHead(502, { "content-type": "application/json" });
+          res.end(JSON.stringify({ ok: false, error: json?.error?.message || "cloud api error", detail: json }));
+          return;
+        }
         res.writeHead(200, { "content-type": "application/json" });
-        res.end(JSON.stringify({ ok: true }));
+        res.end(JSON.stringify({ ok: true, messageId: json?.messages?.[0]?.id }));
       } catch (e) {
-        const selfId = state.sock.user?.id;
         res.writeHead(502, { "content-type": "application/json" });
-        res.end(JSON.stringify({ error: String(e?.message || e), jid, selfId }));
+        res.end(JSON.stringify({ ok: false, error: String(e?.message || e) }));
       }
       return;
     }
