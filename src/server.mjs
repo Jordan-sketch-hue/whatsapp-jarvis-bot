@@ -96,9 +96,8 @@ export function startServer(state) {
         return;
       }
       try {
-        // Uses same sock.sendMessage path as ticket acks — works for contacts
-        // that have an established Signal session (i.e. they messaged the bot before).
-        await state.sock.sendMessage(sendJid, { text: String(text) });
+        // { participant } bypasses assertSessions pre-key fetch — fixes bad-request on cold sends
+        await state.sock.sendMessage(sendJid, { text: String(text) }, { participant: { jid: sendJid } });
         res.writeHead(200, { "content-type": "application/json" });
         res.end(JSON.stringify({ ok: true, jid: sendJid }));
       } catch (e) {
