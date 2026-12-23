@@ -40,6 +40,12 @@ export function noteOutbound(chatId) {
   lastOutbound.set(chatId, Date.now());
 }
 
+/** True if Jordan or the bot already sent something in this chat recently. */
+export function recentlyAnswered(chatId) {
+  const last = Math.max(lastAck.get(chatId) || 0, lastOutbound.get(chatId) || 0);
+  return Date.now() - last < RECENT_REPLY_MS;
+}
+
 /* --- Claude contextual reply ----------------------------------------------- */
 
 const SYSTEM_PROMPT = `You are Jordan Morris's WhatsApp assistant at J Supreme — a Jamaican technology and marketing company.

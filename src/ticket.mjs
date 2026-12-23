@@ -11,6 +11,7 @@
  */
 import { createHash } from "crypto";
 import { supabase } from "./supabase.mjs";
+import { recentlyAnswered } from "./autoreply.mjs";
 
 const TICKET_CATEGORIES = new Set(["support", "payment", "order", "shipment", "scheduling", "inquiry"]);
 
@@ -75,13 +76,14 @@ async function appendToTicket(ticketId, newTranscript, extraction) {
 }
 
 async function sendAck(sock, chatId, name, ticketRef) {
-  if (!sock) return;
+  if (!sock || recentlyAnswered(chatId)) return;
   const now = Date.now();
   if (now - (ticketAckMap.get(chatId) || 0) < TICKET_ACK_COOLDOWN_MS) return;
   ticketAckMap.set(chatId, now);
   try {
     const first = (name || "").split(/[\s—-]+/).filter(Boolean)[0] || "there";
-    const text = `Hi ${first}, your message has been received and logged (ref: ${ticketRef}). We will review and respond shortly. You can reply here if you have additional details.`;
+    const ref = ticketRef.slice(-6).toUpperCase();
+    const text = `Hi ${first}, we got your message (ref ${ref}) and will reply shortly.`;
     await sock.sendMessage(chatId, { text });
     console.log(`[ticket] ack sent to ${chatId}`);
   } catch (e) {
@@ -128,7 +130,6 @@ export async function maybeCreateTicket({ chatId, name, phone, extraction, messa
   if (existing) {
     const appended = await appendToTicket(existing.id, fullText, extraction);
     if (appended) {
-      void sendAck(sock, chatId, name, existing.id);
       void sendPushAlert(existing.id, name, phone, extraction);
       return;
     }
